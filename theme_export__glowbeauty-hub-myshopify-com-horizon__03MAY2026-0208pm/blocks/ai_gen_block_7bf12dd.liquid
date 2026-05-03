@@ -1,0 +1,276 @@
+{% doc %}
+  @prompt
+    Create a hero section that displays an image for 5 seconds, then automatically switches to show a video in the same space. The image should disappear when the video appears. Allow merchants to customize the image, video URL, and delay timing. Make it responsive for both desktop and mobile devices.
+{% enddoc %}
+{% assign ai_gen_id = block.id | replace: '_', '' | downcase %}
+
+{% style %}
+  .ai-hero-transition-{{ ai_gen_id }} {
+    display: block;
+    position: relative;
+    width: {{ block.settings.desktop_width_percent }}%;
+    max-width: 100%;
+    overflow: hidden;
+    background-color: {{ block.settings.background_color }};
+  }
+
+  .ai-hero-transition-container-{{ ai_gen_id }} {
+    position: relative;
+    width: 100%;
+    height: {{ block.settings.height_desktop }}px;
+  }
+
+  .ai-hero-transition-image-{{ ai_gen_id }},
+  .ai-hero-transition-video-{{ ai_gen_id }} {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity 0.5s ease;
+  }
+
+  .ai-hero-transition-image-{{ ai_gen_id }} {
+    opacity: 1;
+    z-index: 2;
+  }
+
+  .ai-hero-transition-image-{{ ai_gen_id }}.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .ai-hero-transition-video-{{ ai_gen_id }} {
+    opacity: 0;
+    z-index: 1;
+  }
+
+  .ai-hero-transition-video-{{ ai_gen_id }}.visible {
+    opacity: 1;
+  }
+
+  .ai-hero-transition-placeholder-{{ ai_gen_id }} {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #f4f4f4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ai-hero-transition-placeholder-{{ ai_gen_id }} svg {
+    width: 100%;
+    height: 100%;
+    max-width: 500px;
+    max-height: 500px;
+  }
+
+  .ai-hero-transition-empty-state-{{ ai_gen_id }} {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 12px 20px;
+    font-size: 14px;
+    color: #666;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  @media screen and (max-width: 749px) {
+    .ai-hero-transition-container-{{ ai_gen_id }} {
+      height: {{ block.settings.height_mobile }}px;
+    }
+  }
+{% endstyle %}
+
+<hero-transition-{{ ai_gen_id }}
+  class="ai-hero-transition-{{ ai_gen_id }}"
+  data-delay="{{ block.settings.transition_delay }}"
+  {{ block.shopify_attributes }}
+>
+  <div class="ai-hero-transition-container-{{ ai_gen_id }}">
+    {% if block.settings.hero_image %}
+      <img
+        src="{{ block.settings.hero_image | image_url: width: 2000 }}"
+        alt="{{ block.settings.hero_image.alt | escape }}"
+        loading="eager"
+        width="{{ block.settings.hero_image.width }}"
+        height="{{ block.settings.hero_image.height }}"
+        class="ai-hero-transition-image-{{ ai_gen_id }}"
+        data-hero-image
+      >
+    {% else %}
+      <div class="ai-hero-transition-placeholder-{{ ai_gen_id }}">
+        {{ 'hero-apparel-1' | placeholder_svg_tag }}
+        <div class="ai-hero-transition-empty-state-{{ ai_gen_id }}">
+          Add an image to get started
+        </div>
+      </div>
+    {% endif %}
+
+    {% if block.settings.video_url != blank %}
+      <video
+        class="ai-hero-transition-video-{{ ai_gen_id }}"
+        data-hero-video
+        {% if block.settings.autoplay %}autoplay{% endif %}
+        {% if block.settings.loop %}loop{% endif %}
+        {% if block.settings.muted %}muted{% endif %}
+        playsinline
+      >
+        <source src="{{ block.settings.video_url }}" type="video/mp4">
+      </video>
+    {% endif %}
+  </div>
+</hero-transition-{{ ai_gen_id }}>
+
+<script>
+  (function() {
+    class HeroTransition{{ ai_gen_id }} extends HTMLElement {
+      constructor() {
+        super();
+        this.image = this.querySelector('[data-hero-image]');
+        this.video = this.querySelector('[data-hero-video]');
+        this.delay = parseInt(this.dataset.delay) * 1000;
+        this.transitionTimer = null;
+      }
+
+      connectedCallback() {
+        if (this.image && this.video) {
+          this.startTransition();
+        }
+      }
+
+      startTransition() {
+        this.transitionTimer = setTimeout(() => {
+          this.image.classList.add('hidden');
+          this.video.classList.add('visible');
+          
+          if (this.video.paused) {
+            this.video.play().catch((error) => {
+              console.log('Video autoplay prevented:', error);
+            });
+          }
+        }, this.delay);
+      }
+
+      disconnectedCallback() {
+        if (this.transitionTimer) {
+          clearTimeout(this.transitionTimer);
+        }
+      }
+    }
+
+    customElements.define('hero-transition-{{ ai_gen_id }}', HeroTransition{{ ai_gen_id }});
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "Hero image to video",
+  "tag": null,
+  "settings": [
+    {
+      "type": "header",
+      "content": "Image"
+    },
+    {
+      "type": "image_picker",
+      "id": "hero_image",
+      "label": "Image"
+    },
+    {
+      "type": "header",
+      "content": "Video"
+    },
+    {
+      "type": "text",
+      "id": "video_url",
+      "label": "Video URL",
+      "info": "Enter the full URL to your video file (e.g., https://example.com/video.mp4)"
+    },
+    {
+      "type": "checkbox",
+      "id": "autoplay",
+      "label": "Autoplay video",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "loop",
+      "label": "Loop video",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "muted",
+      "label": "Mute video",
+      "default": true,
+      "info": "Videos must be muted for autoplay to work in most browsers"
+    },
+    {
+      "type": "header",
+      "content": "Transition"
+    },
+    {
+      "type": "range",
+      "id": "transition_delay",
+      "label": "Delay before video",
+      "min": 1,
+      "max": 15,
+      "step": 1,
+      "unit": "s",
+      "default": 5
+    },
+    {
+      "type": "header",
+      "content": "Layout"
+    },
+    {
+      "type": "range",
+      "id": "height_desktop",
+      "label": "Desktop height",
+      "min": 300,
+      "max": 900,
+      "step": 50,
+      "unit": "px",
+      "default": 600
+    },
+    {
+      "type": "range",
+      "id": "height_mobile",
+      "label": "Mobile height",
+      "min": 200,
+      "max": 700,
+      "step": 50,
+      "unit": "px",
+      "default": 400
+    },
+    {
+      "type": "range",
+      "id": "desktop_width_percent",
+      "label": "Desktop width",
+      "min": 50,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 100
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "Background color",
+      "default": "#000000"
+    }
+  ],
+  "presets": [
+    {
+      "name": "Hero image to video"
+    }
+  ]
+}
+{% endschema %}
